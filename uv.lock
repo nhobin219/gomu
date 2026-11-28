@@ -1,0 +1,25 @@
+version = 1
+revision = 5
+requires-python = ">=3.12, <3.15"
+
+[manifest]
+members = [
+    "gomu",
+    "gomu-server",
+]
+
+[[package]]
+name = "gomu"
+version = "0.0.1"
+source = { editable = "packages/gomu" }
+
+[[package]]
+name = "gomu-server"
+version = "0.0.1"
+source = { editable = "packages/gomu-server" }
+dependencies = [
+    { name = "gomu" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "gomu", editable = "packages/gomu" }]

@@ -1,26 +1,7 @@
-[project]
-name = "gomu"
-version = "0.0.1"
-description = "ゴム (gomu): elastic compute for coding agents. Run Claude Code, Codex and DeepSeek agents as Kubernetes Jobs from any session. Early release: in development."
-readme = "README.md"
-license = "Apache-2.0"
-license-files = ["LICENSE"]
-requires-python = ">=3.12,<3.15"
-classifiers = [
-    "Development Status :: 1 - Planning",
-    "Environment :: Console",
-    "Intended Audience :: Developers",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Programming Language :: Python :: 3.14",
-    "Topic :: Software Development",
-]
-dependencies = []
-
-[project.scripts]
-gomu = "gomu._cli:main"
-
-[build-system]
-requires = ["uv_build>=0.9.0,<0.14"]
-build-backend = "uv_build"
+# The gomu workspace: two packages released together at the same version.
+# `gomu` is the client (the CLI, the pack, the API models it speaks); it stays
+# light, with no Kubernetes or AWS libraries. `gomu-server` is the server side
+# (the service, its cluster and storage adapters, the pod entrypoint), and it
+# depends on `gomu` at exactly its own version.
+[tool.uv.workspace]
+members = ["packages/gomu", "packages/gomu-server"]
