@@ -41,19 +41,35 @@ jobs:
             --with dist/gomu-*.whl --with dist/gomu_server-*.whl \
             sh -c 'test "$(gomu --version)" = "${GITHUB_REF_NAME#v}" && test "$(gomu-server --version)" = "${GITHUB_REF_NAME#v}"'
 
+      # One artifact per package: each is published from its own environment.
+      - name: Split the files by package
+        run: |
+          mkdir -p out/gomu out/gomu-server
+          mv dist/gomu-[0-9]* out/gomu/
+          mv dist/gomu_server-[0-9]* out/gomu-server/
+          test -z "$(ls dist)"
+          ls out/*
+
       - uses: actions/upload-artifact@v7
         with:
-          name: dist
-          path: dist/
+          name: dist-gomu
+          path: out/gomu/
 
-  publish:
-    name: Publish to PyPI
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-gomu-server
+          path: out/gomu-server/
+
+  # Trusted publishing: PyPI verifies this workflow's OIDC identity, so no PyPI
+  # token exists anywhere. PyPI allows one pending publisher per configuration
+  # (owner, repository, workflow, environment), so each package publishes from
+  # its own environment, and each project's publisher on PyPI names it:
+  # gomu <- `pypi`, gomu-server <- `pypi-server` (owner nhobin219, repository
+  # gomu, workflow release.yml). A mismatch and PyPI rejects the upload.
+  publish-gomu:
+    name: Publish gomu to PyPI
     needs: build
     runs-on: ubuntu-24.04
-    # Trusted publishing: PyPI verifies this workflow's OIDC identity. Each
-    # project (gomu and gomu-server) needs a publisher registered on PyPI with
-    # owner nhobin219, repository gomu, workflow release.yml and environment
-    # pypi, or its upload is rejected.
     environment:
       name: pypi
       url: https://pypi.org/p/gomu
@@ -62,6 +78,22 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: dist
+          name: dist-gomu
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  publish-gomu-server:
+    name: Publish gomu-server to PyPI
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi-server
+      url: https://pypi.org/p/gomu-server
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist-gomu-server
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
