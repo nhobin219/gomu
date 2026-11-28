@@ -1,0 +1,67 @@
+name: Release
+
+# A `v*` tag is the whole trigger, as in streamcast: build both packages, check
+# that the tag and both versions agree and that the wheels install and run,
+# then publish both to PyPI through Trusted Publishing (no token anywhere).
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and check the tag
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.0
+
+      # gomu and gomu-server are released together at one version, which the
+      # tag names: a mismatch would publish a version PyPI never lets you fix.
+      - name: Tag matches both versions
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          for p in packages/gomu packages/gomu-server; do
+            v=$(python3 -c "import tomllib; print(tomllib.load(open('$p/pyproject.toml','rb'))['project']['version'])")
+            [ "$v" = "$tag" ] || { echo "::error::$p is $v, the tag is $tag"; exit 1; }
+          done
+
+      - name: Build
+        run: uv build --all-packages
+
+      - name: Check the metadata PyPI will render
+        run: uvx twine check --strict dist/*
+
+      # Against the built wheels in a clean environment, not the source tree.
+      - name: The wheels install and run
+        run: |
+          uv run --isolated --no-project \
+            --with dist/gomu-*.whl --with dist/gomu_server-*.whl \
+            sh -c 'test "$(gomu --version)" = "${GITHUB_REF_NAME#v}" && test "$(gomu-server --version)" = "${GITHUB_REF_NAME#v}"'
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    name: Publish to PyPI
+    needs: build
+    runs-on: ubuntu-24.04
+    # Trusted publishing: PyPI verifies this workflow's OIDC identity. Each
+    # project (gomu and gomu-server) needs a publisher registered on PyPI with
+    # owner nhobin219, repository gomu, workflow release.yml and environment
+    # pypi, or its upload is rejected.
+    environment:
+      name: pypi
+      url: https://pypi.org/p/gomu
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
